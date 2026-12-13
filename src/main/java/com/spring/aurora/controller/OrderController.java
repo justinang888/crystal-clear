@@ -1,7 +1,6 @@
 package com.spring.aurora.controller;
 
 import java.sql.Date;
-import java.sql.Timestamp;
 import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
@@ -9,7 +8,6 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -42,19 +40,17 @@ import com.spring.aurora.model.Customer;
 import com.spring.aurora.model.CustomerPrice;
 import com.spring.aurora.model.ExpensePaymentType;
 import com.spring.aurora.model.PaymentTypes;
-import com.spring.aurora.model.Debt;
 import com.spring.aurora.model.Expense;
 import com.spring.aurora.model.Order;
 import com.spring.aurora.model.OrderProduct;
 import com.spring.aurora.model.Payment;
 import com.spring.aurora.model.Product;
-import com.spring.aurora.service.ContainerService;
 import com.spring.aurora.service.CustomerPriceService;
 import com.spring.aurora.service.CustomerService;
-import com.spring.aurora.service.DebtService;
 import com.spring.aurora.service.ExpenseService;
 import com.spring.aurora.service.OrderProductService;
 import com.spring.aurora.service.OrderService;
+import com.spring.aurora.service.OrderWorkflow;
 import com.spring.aurora.dao.ContainerDao;
 import com.spring.aurora.dao.ExpenseDao;
 import com.spring.aurora.dao.PaymentDao;
@@ -73,9 +69,6 @@ public class OrderController {
     private static final String monthsWith31[] = {"01", "03", "05", "07", "08", "10", "12"};
     private static final String monthsStr[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
-    /** Container activity statuses that belong to an order: borrowed, bought, returned with the order. */
-    private static final List<String> ORDER_CONTAINER_ACTIVITY = Arrays.asList("B", "BC", "RO");
-
     //	@Autowired
     //	OrderFormValidator orderFormValidator;
     //	@InitBinder
@@ -88,12 +81,6 @@ public class OrderController {
 
     @Autowired
     private CustomerService customerService;
-
-    @Autowired
-    private ContainerService containerService;
-
-    @Autowired
-    private DebtService debtService;
 
     @Autowired
     private ExpenseService expenseService;
@@ -119,6 +106,9 @@ public class OrderController {
 
     @Autowired
     private CustomerPriceService customerPriceService;
+
+    @Autowired
+    private OrderWorkflow orderWorkflow;
 
     public void setOrderService(OrderService orderService) {
         this.orderService = orderService;
@@ -599,23 +589,11 @@ public class OrderController {
             return "list-orders";
         }
 
-        order = this.orderService.findOrderByOrderId(orderId);
-        // Only pending orders can be cancelled (the order list disables Cancel for the others),
-        // so a repeated request can't undo the container balance twice.
-        if (!"Pending".equalsIgnoreCase(order.getStatus())) {
+        if (this.orderWorkflow.cancel(orderId)) {
+            redirectAttributes.addFlashAttribute("msg", "Order has been cancelled.");
+        } else {
             redirectAttributes.addFlashAttribute("msg", "Only pending orders can be cancelled.");
-            return "redirect:/orders/list";
         }
-
-        this.orderService.cancelOrder(orderId);
-
-        // Take back the containers this order added to the customer's balance when it was created.
-        Customer customer = this.customerService.view(order.getCustomerId());
-        customer.setTotalRound(customer.getTotalRound() - order.getRoundRefillOnlyCount() + Integer.parseInt(order.getRoundReturned()));
-        customer.setTotalSlim(customer.getTotalSlim() - order.getSlimRefillOnlyCount() + Integer.parseInt(order.getSlimReturned()));
-        this.customerService.update(customer);
-
-        redirectAttributes.addFlashAttribute("msg", "Order has been cancelled.");
         return "redirect:/orders/list";
     }
 
@@ -641,35 +619,12 @@ public class OrderController {
         return "redirect:/orders/pending";
     }
 
-    /**
-     * Records a pending order's debt and container activity and marks it delivered. Only pending
-     * orders can be delivered (the order lists disable Deliver for the others): a cancelled order
-     * already had its containers taken back, and delivering an order twice would move it to today.
-     */
     private void deliver(long orderId, RedirectAttributes redirectAttributes) {
-        Order order = this.orderService.findOrderByOrderId(orderId);
-        if (!"Pending".equalsIgnoreCase(order.getStatus())) {
+        if (this.orderWorkflow.deliver(orderId)) {
+            redirectAttributes.addFlashAttribute("msg", "Order has been set to delivered.");
+        } else {
             redirectAttributes.addFlashAttribute("msg", "Only pending orders can be delivered.");
-            return;
         }
-
-        this.saveDebt(order.getAmountPaid(), order.getTotalAmount(), order.getCustomerId(), order.getOrderId(), Date.valueOf(LocalDate.now()), order.getOrderId());
-
-        // An order edited while pending already has container activity: replace it, don't add to it.
-        this.deleteOrderContainerActivity(order.getCustomerId(), order.getOrderId());
-
-        int slimOutGoingCount = order.getSlimRefillOnlyCount() + order.getSlimFreeCount();
-        int roundOutGoingCount = order.getRoundRefillOnlyCount() + order.getRoundFreeCount();
-
-        int slimBuyCount = order.getSlimContainerOnlyCount() + order.getSlimRefillWithContainerCount();
-        int roundBuyCount = order.getRoundContainerOnlyCount() + order.getRoundRefillWithContainerCount();
-
-        this.saveContainerActivity(slimOutGoingCount, roundOutGoingCount, slimBuyCount, roundBuyCount,
-                Integer.parseInt(order.getSlimReturned()), Integer.parseInt(order.getRoundReturned()),
-                order.getCustomerId(), order.getOrderId(), true);
-
-        this.orderService.setToDelivered(orderId);
-        redirectAttributes.addFlashAttribute("msg", "Order has been set to delivered.");
     }
 
     @RequestMapping(value = "/save", method = RequestMethod.POST)
@@ -678,72 +633,16 @@ public class OrderController {
             final RedirectAttributes redirectAttributes) {
         logger.debug("Save order.");
 
-        Order order = orderProductEntity.getOrder();
-        if (order.getRoundReturned().equalsIgnoreCase("")) {
-            order.setRoundReturned("0");
-        }
-
-        if (order.getSlimReturned().equalsIgnoreCase("")) {
-            order.setSlimReturned("0");
-        }
-
         if (result.hasErrors()) {
-            //model.addAttribute("customerId", order.getCustomerId());
-            //model.addAttribute("newDrNumber", orderService.getNewDrNumber());
-
-            //Customer customer = customerService.view(order.getCustomerId());
-            //model.addAttribute("customerName", customer.getName());
             return "ErrorPage";
-        } else {
-            // Add message to flash scope
-            redirectAttributes.addFlashAttribute("css", "success");
-            //order.setDeliveryReceiptNum(orderService.getNewDrNumber());
-            order.setCreatedAt(Timestamp.valueOf(LocalDateTime.now()));
-            order.setStatus("Pending");
-
-            Order insertedOrder = this.orderService.insert(order);
-
-            // Update some customer details including container balances
-            Customer customer = this.customerService.view(order.getCustomerId());
-            int currentTotalRound = customer.getTotalRound();
-            int currentTotalSlim = customer.getTotalSlim();
-
-            currentTotalRound = currentTotalRound + insertedOrder.getRoundRefillOnlyCount() - Integer.parseInt(insertedOrder.getRoundReturned());
-            currentTotalSlim = currentTotalSlim + insertedOrder.getSlimRefillOnlyCount() - Integer.parseInt(insertedOrder.getSlimReturned());
-
-            customer.setTotalRound(currentTotalRound);
-            customer.setTotalSlim(currentTotalSlim);
-
-            if (orderProductEntity.getOrderInterval() > 0) {
-                customer.setOrderInterval(orderProductEntity.getOrderInterval());
-            }
-
-            this.customerService.update(customer);
-
-            /*if (orderProductEntity.getSaveReturned().equalsIgnoreCase("Yes")) {
-				saveReturnedContainers(Integer.parseInt(order.getSlimReturned()), Integer.parseInt(order.getRoundReturned()),
-						order.getCustomerId(), order.getOrderId());
-			}*/
-
-            List<OrderProduct> orderProductEntityList = orderProductEntity.getOpList();
-
-            if (orderProductEntityList != null && orderProductEntityList.size() != 0) {
-                for (OrderProduct op : orderProductEntityList) {
-                    if (op.getQuantity().equalsIgnoreCase("") || op.getQuantity().equalsIgnoreCase("0")) {
-                        // Do not save
-                    } else {
-                        op.setOrderId(insertedOrder.getOrderId());
-                        this.orderProductService.insert(op);
-                    }
-                }
-            }
-
-            redirectAttributes.addFlashAttribute("msg", "Order created successfully!");
-
-            // POST/REDIRECT/GET
-            return "redirect:/orders/list";
-            //return "redirect:/customers/" + customer.getCustomerId();
         }
+
+        this.orderWorkflow.create(orderProductEntity);
+
+        redirectAttributes.addFlashAttribute("css", "success");
+        redirectAttributes.addFlashAttribute("msg", "Order created successfully!");
+        // POST/REDIRECT/GET
+        return "redirect:/orders/list";
     }
 
     @RequestMapping(value = "/update", method = RequestMethod.POST)
@@ -752,220 +651,16 @@ public class OrderController {
             final RedirectAttributes redirectAttributes) {
         logger.debug("Update order.");
 
-        Order order = orderProductEntity.getOrder();
-        long oldOrderId = order.getOrderId();
-
-        Order oldOrder = this.orderService.findOrderByOrderId(oldOrderId);
-        int roundBorrowedCountInitial = oldOrder.getRoundRefillOnlyCount();
-        int slimBorrowedCountInitial = oldOrder.getSlimRefillOnlyCount();
-        int roundReturnedInitial = Integer.parseInt(oldOrder.getRoundReturned());
-        int slimReturnedInitial = Integer.parseInt(oldOrder.getSlimReturned());
-
-        if (order.getRoundReturned().equalsIgnoreCase("")) {
-            order.setRoundReturned("0");
-        }
-
-        if (order.getSlimReturned().equalsIgnoreCase("")) {
-            order.setSlimReturned("0");
-        }
-
         if (result.hasErrors()) {
-            //model.addAttribute("customerId", order.getCustomerId());
-            //model.addAttribute("drNumber", orderService.getNewDrNumber());
-            //Customer customer = customerService.view(order.getCustomerId());
-            //model.addAttribute("customerName", customer.getName());
             return "ErrorPage";
-        } else {
-            // Add message to flash scope
-            redirectAttributes.addFlashAttribute("css", "success");
-            order.setDeliveryReceiptNum(order.getDeliveryReceiptNum());
-
-            this.orderService.delete(order);
-            // Re-insert as a new row with a new id (Hibernate 7 rejects saving a deleted id).
-            order.setOrderId(0);
-            Order updatedOrder = this.orderService.insert(order);
-            orderProductEntity.setOrder(updatedOrder);
-            //Order updatedOrder = orderService.update(order);
-
-            for (OrderProduct op : orderProductEntity.getOpList()) {
-                if (op.getQuantity().equalsIgnoreCase("")) {
-                    // Do not save
-                } else {
-                    op.setOrderId(updatedOrder.getOrderId());
-                    if (op.getOrderProductId() == 0) {
-                        System.out.println("Saving new OP");
-                        //op.setProductId(productId);
-                        if (!op.getQuantity().equalsIgnoreCase("0")) {
-                            this.orderProductService.insert(op);
-                        }
-
-                    } else {
-                        System.out.println("Updating/Delete existing OP");
-
-                        if (op.getQuantity().equalsIgnoreCase("0")) {
-                            this.orderProductService.remove(op);
-                        } else {
-                            this.orderProductService.remove(op); //OR REMOVE AND INSERT ??
-                            op.setOrderProductId(0);
-                            this.orderProductService.insert(op);
-                        }
-                    }
-                }
-            }
-
-            int slimOutGoingCount = order.getSlimRefillOnlyCount() + order.getSlimFreeCount();
-            int roundOutGoingCount = order.getRoundRefillOnlyCount() + order.getRoundFreeCount();
-
-            int slimBuyCount = order.getSlimContainerOnlyCount() + order.getSlimRefillWithContainerCount();
-            int roundBuyCount = order.getRoundContainerOnlyCount() + order.getRoundRefillWithContainerCount();
-
-            Timestamp orderCreationDate = order.getCreatedAt();
-
-            this.updateContainerActivity(slimOutGoingCount, roundOutGoingCount, slimBuyCount, roundBuyCount,
-                    Integer.parseInt(updatedOrder.getSlimReturned()), Integer.parseInt(updatedOrder.getRoundReturned()),
-                    updatedOrder.getCustomerId(), oldOrderId, updatedOrder.getOrderId(), orderCreationDate);
-            Date orderCreationDateConverted = new Date(orderCreationDate.getTime());
-
-            this.saveDebt(order.getAmountPaid(), order.getTotalAmount(), order.getCustomerId(), oldOrderId, orderCreationDateConverted, updatedOrder.getOrderId());
-            System.out.println("Deleting debt with order id: " + oldOrderId);
-
-            // Update some customer details including container balances
-            Customer customer = this.customerService.view(order.getCustomerId());
-            int currentTotalRound = customer.getTotalRound();
-            int currentTotalSlim = customer.getTotalSlim();
-
-            currentTotalRound = currentTotalRound - roundBorrowedCountInitial + order.getRoundRefillOnlyCount() + roundReturnedInitial - Integer.parseInt(order.getRoundReturned());
-            currentTotalSlim = currentTotalSlim - slimBorrowedCountInitial + order.getSlimRefillOnlyCount() + slimReturnedInitial - Integer.parseInt(order.getSlimReturned());
-
-            customer.setTotalRound(currentTotalRound);
-            customer.setTotalSlim(currentTotalSlim);
-
-            this.customerService.update(customer);
-
-            redirectAttributes.addFlashAttribute("msg", "Order edited successfully!");
-
-            // POST/REDIRECT/GET
-            return "redirect:/orders/list";
-            //return "redirect:/customers/" + customer.getCustomerId();
         }
-    }
 
-    /**
-     * Saves the debt of the customer if amount paid is less than total amount for a given order.
-     * 
-     * @param amountPaid
-     * @param totalAmount
-     * @param customerId
-     */
-    public void saveDebt(double amountPaid, double totalAmount, long customerId, long prevOrderId, Date debtDate,
-            long newOrderId) {
+        this.orderWorkflow.update(orderProductEntity);
 
-        double deficit = totalAmount - amountPaid;
-
-        if (deficit != 0.0) {
-            Debt debtEntry = new Debt();
-            debtEntry.setCustomerId(customerId);
-            debtEntry.setAmount(deficit);
-
-            if (amountPaid == 0) {
-                debtEntry.setRemarks("Total amount is: Php" + totalAmount
-                        + " but the customer hasn't paid yet. PreviousOrderId: " + prevOrderId);
-            } else {
-                debtEntry.setRemarks("Total amount is: Php" + totalAmount
-                        + " but the amount paid is only Php" + amountPaid + ". PreviousOrderId: " + prevOrderId);
-            }
-
-            debtEntry.setCreatedAt(Date.valueOf(LocalDate.now()));
-            //debtEntry.setOrderId(prevOrderId);
-            //this.debtService.delete(debtEntry);
-            debtEntry.setOrderId(newOrderId);
-            this.debtService.insert(debtEntry, prevOrderId);
-        } else {
-            Debt debtEntry = new Debt();
-            debtEntry.setCustomerId(customerId);
-            debtEntry.setOrderId(newOrderId);
-            this.debtService.insert(debtEntry, prevOrderId);
-        }
-    }
-
-    /**
-     * Saves the returned and borrowed containers into the Container table.
-     * 
-     * @param slimCount
-     * @param roundCount
-     * @param slimReturned
-     * @param roundReturned
-     * @param customerId
-     */
-    public void saveContainerActivity(int slimBorrow, int roundBorrow, int slimBuy, int roundBuy, int slimReturned, int roundReturned,
-            long customerId, long orderId, boolean saveReturnedContainers) {
-
-        Container containerActivity = new Container();
-        containerActivity.setCustomerId(customerId);
-        containerActivity.setOrderId(orderId);
-        containerActivity.setRoundCount(roundBorrow);
-        containerActivity.setSlimCount(slimBorrow);
-        containerActivity.setStatus("B"); // Borrow
-        containerActivity.setCreatedAt(Timestamp.valueOf(LocalDateTime.now()));
-        this.containerService.insert(containerActivity);
-
-        // Buy Container - code is BC
-        containerActivity = new Container();
-        containerActivity.setCustomerId(customerId);
-        containerActivity.setOrderId(orderId);
-        containerActivity.setRoundCount(roundBuy);
-        containerActivity.setSlimCount(slimBuy);
-        containerActivity.setStatus("BC"); // Buy Container
-        containerActivity.setCreatedAt(Timestamp.valueOf(LocalDateTime.now()));
-        this.containerService.insert(containerActivity);
-
-        if (saveReturnedContainers && (slimReturned != 0 || roundReturned != 0)) {
-            containerActivity = new Container();
-            containerActivity.setCustomerId(customerId);
-            containerActivity.setOrderId(orderId);
-            containerActivity.setRoundCount(roundReturned);
-            containerActivity.setSlimCount(slimReturned);
-            containerActivity.setStatus("RO"); // Return with Order
-            containerActivity.setCreatedAt(Timestamp.valueOf(LocalDateTime.now()));
-            this.containerService.insert(containerActivity);
-        }
-    }
-
-    public void updateContainerActivity(int slimBorrow, int roundBorrow, int slimBuy, int roundBuy, int slimReturned, int roundReturned,
-            long customerId, long orderId, long newOrderId, Timestamp containerActivityDate) {
-
-        // The edited order is saved under a new id: move its activity there instead of copying it.
-        this.deleteOrderContainerActivity(customerId, orderId);
-
-        Container containerActivity = new Container();
-        containerActivity.setCustomerId(customerId);
-        containerActivity.setOrderId(newOrderId);
-        containerActivity.setRoundCount(roundBorrow);
-        containerActivity.setSlimCount(slimBorrow);
-        containerActivity.setStatus("B");
-        containerActivity.setCreatedAt(containerActivityDate);
-        this.containerService.insert(containerActivity);
-
-        // Buy Container - code is BC
-        containerActivity = new Container();
-        containerActivity.setCustomerId(customerId);
-        containerActivity.setOrderId(newOrderId);
-        containerActivity.setRoundCount(roundBuy);
-        containerActivity.setSlimCount(slimBuy);
-        containerActivity.setStatus("BC"); // Buy Container
-        containerActivity.setCreatedAt(containerActivityDate);
-        this.containerService.insert(containerActivity);
-
-        if ((slimReturned != 0 || roundReturned != 0)) {
-            containerActivity = new Container();
-            containerActivity.setCustomerId(customerId);
-            containerActivity.setOrderId(newOrderId);
-            containerActivity.setRoundCount(roundReturned);
-            containerActivity.setSlimCount(slimReturned);
-            containerActivity.setStatus("RO"); // Return with Order
-            containerActivity.setCreatedAt(containerActivityDate);
-            this.containerService.insert(containerActivity);
-        }
+        redirectAttributes.addFlashAttribute("css", "success");
+        redirectAttributes.addFlashAttribute("msg", "Order edited successfully!");
+        // POST/REDIRECT/GET
+        return "redirect:/orders/list";
     }
 
     /**
@@ -977,39 +672,6 @@ public class OrderController {
         BeanUtils.copyProperties(product, shown);
         shown.setSellingPrice(customerPrice.getSellingPrice());
         return shown;
-    }
-
-    /**
-     * Deletes the borrow (B), buy (BC) and return-with-order (RO) rows recorded for an order.
-     * Containers returned on their own (R) have no order and are never touched.
-     */
-    private void deleteOrderContainerActivity(long customerId, long orderId) {
-        for (Container activity : this.containerService.findAllByCustomerIdAndOrderId(customerId, orderId)) {
-            if (ORDER_CONTAINER_ACTIVITY.contains(activity.getStatus())) {
-                this.containerService.delete(activity);
-            }
-        }
-    }
-
-    /**
-     * 
-     * @param slimReturned
-     * @param roundReturned
-     * @param customerId
-     * @param orderId
-     */
-    public void saveReturnedContainers(int slimReturned, int roundReturned, long customerId, long orderId) {
-
-        if (slimReturned != 0 || roundReturned != 0) {
-            Container containerActivity = new Container();
-            containerActivity.setCustomerId(customerId);
-            containerActivity.setOrderId(orderId);
-            containerActivity.setRoundCount(roundReturned);
-            containerActivity.setSlimCount(slimReturned);
-            containerActivity.setStatus("RO"); // Return with Order
-            containerActivity.setCreatedAt(Timestamp.valueOf(LocalDateTime.now()));
-            this.containerService.insert(containerActivity);
-        }
     }
 
 }
