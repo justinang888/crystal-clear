@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.Matchers.is;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
@@ -316,5 +317,50 @@ class OrderLifecycleTest extends PostgresIntegrationTest {
         assertThat(order(orderId).get("status")).isEqualTo("Delivered");
         assertThat(customer().get("total_round")).isEqualTo(2);
         assertThat(debts()).extracting(d -> d.get("amount")).containsExactly(new BigDecimal("165.00"));
+    }
+
+    @Test
+    void aCancelledOrderCannotBeDelivered() throws Exception {
+        long orderId = createOrder("0");
+        cancel(orderId);
+
+        // The order lists disable Deliver for a cancelled order; the server has to refuse it too.
+        this.mvc.perform(post("/orders/deliver").param("orderId", String.valueOf(orderId)))
+                .andExpect(redirectedUrl("/orders/list"))
+                .andExpect(flash().attribute("msg", "Only pending orders can be delivered."));
+        this.mvc.perform(post("/orders/deliverPending").param("orderId", String.valueOf(orderId)))
+                .andExpect(redirectedUrl("/orders/pending"))
+                .andExpect(flash().attribute("msg", "Only pending orders can be delivered."));
+
+        assertThat(order(orderId).get("status")).isEqualTo("Cancelled");
+        assertThat(debts()).as("no debt for an order that was never delivered").isEmpty();
+        assertThat(containerActivity()).isEmpty();
+        assertThat(customer().get("total_round")).as("cancelling took the containers back; they stay back").isEqualTo(0);
+    }
+
+    @Test
+    void deliveringTheSameOrderAgainChangesNothing() throws Exception {
+        long orderId = createOrder("0");
+        deliver(orderId);
+        this.jdbc.update("UPDATE orders SET created_at = '2026-11-02 09:00:00' WHERE order_id = ?", orderId);
+
+        // A second click, or a second tab, sends the same delivery again.
+        deliver(orderId);
+
+        assertThat(order(orderId).get("created_at").toString())
+                .as("the order stays on the day it was delivered").isEqualTo("2026-11-02 09:00:00.0");
+        assertThat(debts()).extracting(d -> d.get("amount")).containsExactly(new BigDecimal("165.00"));
+        assertThat(arSummary()).isEqualByComparingTo("165.00");
+        assertThat(containerActivity()).hasSize(3);
+    }
+
+    @Test
+    void deliveringAnOrderThatDoesNotExistRecordsNothing() throws Exception {
+        this.mvc.perform(post("/orders/deliver").param("orderId", "999999"))
+                .andExpect(redirectedUrl("/orders/list"));
+
+        assertThat(this.jdbc.queryForObject("SELECT count(*) FROM debt", Integer.class)).isZero();
+        assertThat(this.jdbc.queryForObject("SELECT count(*) FROM ar_summary", Integer.class)).isZero();
+        assertThat(this.jdbc.queryForObject("SELECT count(*) FROM container", Integer.class)).isZero();
     }
 }
