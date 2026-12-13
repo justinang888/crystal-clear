@@ -45,8 +45,8 @@ public class SalesTotals {
     private final Set<Long> customers = new HashSet<>();
     private final Set<Long> served = new HashSet<>();
 
-    private static BigDecimal money(Double value) {
-        return value == null ? BigDecimal.ZERO : BigDecimal.valueOf(value);
+    private static BigDecimal money(BigDecimal value) {
+        return Money.orZero(value);
     }
 
     public static boolean isDelivered(Order order) {

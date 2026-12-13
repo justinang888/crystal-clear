@@ -1,7 +1,8 @@
 package com.spring.aurora.controller;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Date;
-import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -56,6 +57,7 @@ import com.spring.aurora.dao.ExpenseDao;
 import com.spring.aurora.dao.PaymentDao;
 import com.spring.aurora.service.PaymentService;
 import com.spring.aurora.service.ProductService;
+import com.spring.aurora.util.Money;
 import com.spring.aurora.util.ReportUtil;
 import com.spring.aurora.util.SalesTotals;
 
@@ -63,8 +65,6 @@ import com.spring.aurora.util.SalesTotals;
 @RequestMapping(value = "/orders")
 public class OrderController {
     private static final Logger logger = LoggerFactory.getLogger(OrderController.class);
-
-    private static DecimalFormat df2 = new DecimalFormat("#.00");
 
     private static final String monthsWith31[] = {"01", "03", "05", "07", "08", "10", "12"};
     private static final String monthsStr[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
@@ -344,7 +344,7 @@ public class OrderController {
                 dse.setOrder(o);
                 dse.setCustomerName(names.get(o.getCustomerId()));
                 dse.setPaidCash(o.getAmountPaid());
-                dse.setBalanceAmount(Double.parseDouble(df2.format(o.getTotalAmount() - o.getAmountPaid())));
+                dse.setBalanceAmount(cents(Money.orZero(o.getTotalAmount()).subtract(Money.orZero(o.getAmountPaid()))));
                 dse.setReturnedRound(o.getRoundReturned());
                 dse.setReturnedSlim(o.getSlimReturned());
                 dse.setRemarks(o.getRemarks());
@@ -358,7 +358,7 @@ public class OrderController {
             DailySalesEntity dse = new DailySalesEntity();
             dse.setRemarks(e.getDescription());
             dse.setExpensePaymentType(e.getPaymentType() == null ? null : e.getPaymentType().getLabel());
-            dse.setExpenseAmount(Double.parseDouble(df2.format(e.getAmount())));
+            dse.setExpenseAmount(cents(e.getAmount()));
             dseList.add(dse);
         }
 
@@ -367,7 +367,7 @@ public class OrderController {
             DailySalesEntity dse = new DailySalesEntity();
             dse.setCustomerName(names.get(p.getCustomerId()));
             dse.setRemarks(p.getRemarks());
-            Double amount = Double.parseDouble(df2.format(p.getAmount()));
+            BigDecimal amount = cents(p.getAmount());
             switch (p.getPaymentType() == null ? "" : p.getPaymentType().toUpperCase()) {
                 case PaymentTypes.CASH -> dse.setPaidCash(amount);
                 case PaymentTypes.GCASH -> dse.setPaidGcash(amount);
@@ -661,6 +661,11 @@ public class OrderController {
         redirectAttributes.addFlashAttribute("msg", "Order edited successfully!");
         // POST/REDIRECT/GET
         return "redirect:/orders/list";
+    }
+
+    /** An amount to the centavo, as the daily sales report lists it. */
+    private static BigDecimal cents(BigDecimal amount) {
+        return Money.orZero(amount).setScale(2, RoundingMode.HALF_UP);
     }
 
     /**

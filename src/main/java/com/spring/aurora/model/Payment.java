@@ -1,5 +1,6 @@
 package com.spring.aurora.model;
 
+import java.math.BigDecimal;
 import java.sql.Date;
 
 import jakarta.persistence.Column;
@@ -25,10 +26,10 @@ public class Payment {
     private long customerId;
 
     @Column(name="amount")
-    private Double amount;
+    private BigDecimal amount;
 
     @Column(name = "wh_tax")
-    private Double withholdingTax;
+    private BigDecimal withholdingTax;
 
     @Column(name="payment_type")
     private String paymentType;

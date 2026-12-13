@@ -1,14 +1,15 @@
 package com.spring.aurora.entity;
 
+import java.math.BigDecimal;
 import java.sql.Date;
 
 public class DailyTotalsEntity {
 
 	private Date date;
-	private Double totalCash;
-	private Double totalAr;
-	private Double totalExpenses;
-	private Double totalPayments;
+	private BigDecimal totalCash;
+	private BigDecimal totalAr;
+	private BigDecimal totalExpenses;
+	private BigDecimal totalPayments;
 	private int totalDeliveredRound;
 	private int totalDeliveredSlim;
 	private int totalDeliveredContainers;
@@ -19,28 +20,28 @@ public class DailyTotalsEntity {
 	public void setDate(Date date) {
 		this.date = date;
 	}
-	public Double getTotalCash() {
+	public BigDecimal getTotalCash() {
 		return totalCash;
 	}
-	public void setTotalCash(Double totalCash) {
+	public void setTotalCash(BigDecimal totalCash) {
 		this.totalCash = totalCash;
 	}
-	public Double getTotalAr() {
+	public BigDecimal getTotalAr() {
 		return totalAr;
 	}
-	public void setTotalAr(Double totalAr) {
+	public void setTotalAr(BigDecimal totalAr) {
 		this.totalAr = totalAr;
 	}
-	public Double getTotalExpenses() {
+	public BigDecimal getTotalExpenses() {
 		return totalExpenses;
 	}
-	public void setTotalExpenses(Double totalExpenses) {
+	public void setTotalExpenses(BigDecimal totalExpenses) {
 		this.totalExpenses = totalExpenses;
 	}
-	public Double getTotalPayments() {
+	public BigDecimal getTotalPayments() {
 		return totalPayments;
 	}
-	public void setTotalPayments(Double totalPayments) {
+	public void setTotalPayments(BigDecimal totalPayments) {
 		this.totalPayments = totalPayments;
 	}
 	public int getTotalDeliveredRound() {

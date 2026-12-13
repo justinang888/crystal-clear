@@ -28,6 +28,7 @@ import com.spring.aurora.model.Debt;
 import com.spring.aurora.service.CustomerService;
 import com.spring.aurora.service.DebtService;
 import com.spring.aurora.service.PaymentService;
+import com.spring.aurora.util.Money;
 
 import lombok.AllArgsConstructor;
 
@@ -80,16 +81,16 @@ public class DebtController {
         List<Customer> customers = this.customerService.findAll();
         Date dateToday = Date.valueOf(LocalDate.now());
         Map<Long, Object> debtsMap = customers.stream()
-                .filter(customer -> this.getDebtsTotal(customer.getCustomerId()) > 0.0)
+                .filter(customer -> this.getDebtsTotal(customer.getCustomerId()).signum() > 0)
                 .collect(Collectors.toMap(Customer::getCustomerId,
                         customer -> new DebtCustomerEntity(
                                 customer.getName(),
                                 this.getDebtsTotal(customer.getCustomerId()),
-                                0.00 // this.paymentService.getPaymentsTotalByCustomerId(customer.getCustomerId()))
+                                BigDecimal.ZERO // this.paymentService.getPaymentsTotalByCustomerId(customer.getCustomerId()))
                                 ))
                         );
         model.addAttribute("debtsMap", debtsMap);
-        Double arTotal = this.getTotalArsAsOfToday();
+        BigDecimal arTotal = this.getTotalArsAsOfToday();
         model.addAttribute("arTotal", arTotal);
         model.addAttribute("dateToday", dateToday);
 
@@ -106,8 +107,7 @@ public class DebtController {
         List<ArSummary> arSummary = this.arSummaryRepo.findAll();
         arSummary.forEach(ars -> ars.setCustomer(this.customerService.findByCustomerId(ars.getCustomerId())));
 
-        double arTotal = arSummary.stream()
-                .collect(Collectors.summingDouble(ar -> ar.getArAmount().doubleValue()));
+        BigDecimal arTotal = Money.sum(arSummary, ArSummary::getArAmount);
         Predicate<ArSummary> removeZero = ar -> ar.getArAmount().compareTo(BigDecimal.ZERO) != 0;
         model.addAttribute("debtsMap", arSummary.stream().filter(removeZero).collect(toList()));
         model.addAttribute("arTotal", arTotal);
@@ -120,15 +120,12 @@ public class DebtController {
         }
     }
 
-    private Double getTotalArsAsOfToday() {
-        Double totalARs = this.debtService.findTotalARs();
-        Double totalPmts = this.paymentService.getTotalPayments();
-        return totalARs - totalPmts;
+    private BigDecimal getTotalArsAsOfToday() {
+        return this.debtService.findTotalARs().subtract(this.paymentService.getTotalPayments());
     }
 
-    private double getDebtsTotal(long customerId) {
-        double debtsSubTotal = this.debtService.findDebtsTotalByCustomerId(customerId);
-        double paymentsSubTotal = this.paymentService.getPaymentsTotalByCustomerId(customerId);
-        return debtsSubTotal - paymentsSubTotal;
+    private BigDecimal getDebtsTotal(long customerId) {
+        return this.debtService.findDebtsTotalByCustomerId(customerId)
+                .subtract(this.paymentService.getPaymentsTotalByCustomerId(customerId));
     }
 }

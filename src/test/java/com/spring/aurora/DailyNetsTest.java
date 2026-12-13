@@ -3,6 +3,7 @@ package com.spring.aurora;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -105,8 +106,8 @@ class DailyNetsTest extends PostgresIntegrationTest {
         assertThat(rows).extracting(DailySalesEntity::getRemarks, DailySalesEntity::getPaidGcash,
                 DailySalesEntity::getPaidBankTransfer, DailySalesEntity::getPaidCheck, DailySalesEntity::getPaidCash)
                 .containsExactlyInAnyOrder(
-                        org.assertj.core.groups.Tuple.tuple("GCASH", 150.0, null, null, null),
-                        org.assertj.core.groups.Tuple.tuple("BANK_TRANSFER", null, 2000.0, null, null),
-                        org.assertj.core.groups.Tuple.tuple("CHECK", null, null, 1000.0, null));
+                        org.assertj.core.groups.Tuple.tuple("GCASH", new BigDecimal("150.00"), null, null, null),
+                        org.assertj.core.groups.Tuple.tuple("BANK_TRANSFER", null, new BigDecimal("2000.00"), null, null),
+                        org.assertj.core.groups.Tuple.tuple("CHECK", null, null, new BigDecimal("1000.00"), null));
     }
 }

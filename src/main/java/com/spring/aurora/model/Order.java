@@ -1,5 +1,6 @@
 package com.spring.aurora.model;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 
 import jakarta.persistence.Column;
@@ -34,10 +35,10 @@ public class Order {
     private String status = "";
 
     @Column(name="amount_paid")
-    private Double amountPaid = 0.0;
+    private BigDecimal amountPaid = BigDecimal.ZERO;
 
     @Column(name="total_amount")
-    private Double totalAmount = 0.0;
+    private BigDecimal totalAmount = BigDecimal.ZERO;
 
     @Column(name="slim_refill_only_count")
     private int slimRefillOnlyCount;

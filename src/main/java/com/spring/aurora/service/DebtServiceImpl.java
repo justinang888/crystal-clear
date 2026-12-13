@@ -1,5 +1,6 @@
 package com.spring.aurora.service;
 
+import com.spring.aurora.util.Money;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.LocalDateTime;
@@ -31,7 +32,7 @@ public class DebtServiceImpl implements DebtService {
         if (current.getCustomerId() != debt.getCustomerId()) {
             current.setCustomerId(debt.getCustomerId());
         }
-        BigDecimal arAmount = current.getArAmount().add(new BigDecimal(debt.getAmount()));
+        BigDecimal arAmount = current.getArAmount().add(Money.orZero(debt.getAmount()));
         current.setArAmount(arAmount);
         this.arSummaryRepo.save(current);
         return this.debtDao.save(debt);
@@ -40,12 +41,12 @@ public class DebtServiceImpl implements DebtService {
     @Override
     public Debt insert(Debt debt, long previousOrderId) {
         List<Debt> currentDebt = this.debtDao.findByCustomerIdAndOrderId(debt.getCustomerId(), previousOrderId);
-        double currentAmount = currentDebt.size() > 0 ? currentDebt.get(0).getAmount() : 0.00;
+        BigDecimal currentAmount = currentDebt.size() > 0 ? Money.orZero(currentDebt.get(0).getAmount()) : BigDecimal.ZERO;
         ArSummary current = this.arSummaryRepo.findByCustomerId(debt.getCustomerId()).orElseGet(ArSummary::new);
         if (current.getCustomerId() != debt.getCustomerId()) {
             current.setCustomerId(debt.getCustomerId());
         }
-        BigDecimal arAmount = current.getArAmount().subtract(new BigDecimal(currentAmount)).add(new BigDecimal(debt.getAmount()));
+        BigDecimal arAmount = current.getArAmount().subtract(currentAmount).add(Money.orZero(debt.getAmount()));
         current.setArAmount(arAmount);
         current.setUpdatedAt(LocalDateTime.now());
 
@@ -71,17 +72,15 @@ public class DebtServiceImpl implements DebtService {
     }
 
     @Override
-    public double findDebtsTotalByCustomerId(long customerId) {
+    public BigDecimal findDebtsTotalByCustomerId(long customerId) {
         List<Debt> debts = this.debtDao.findAllByCustomerId(customerId);
-        double total = debts.stream().mapToDouble(Debt::getAmount).sum();
-        return total;
+        return Money.sum(debts, Debt::getAmount);
     }
 
     @Override
-    public double findTotalARs() {
+    public BigDecimal findTotalARs() {
         List<Debt> debts = new ArrayList<>();
         this.debtDao.findAll().forEach(debts::add);
-        double total = debts.stream().mapToDouble(Debt::getAmount).sum();
-        return total;
+        return Money.sum(debts, Debt::getAmount);
     }
 }

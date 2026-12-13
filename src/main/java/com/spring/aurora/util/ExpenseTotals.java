@@ -26,7 +26,7 @@ public final class ExpenseTotals {
                 continue;
             }
             ExpensePaymentType type = e.getPaymentType() == null ? ExpensePaymentType.CASH : e.getPaymentType();
-            totals.merge(type.name(), BigDecimal.valueOf(e.getAmount()), BigDecimal::add);
+            totals.merge(type.name(), e.getAmount(), BigDecimal::add);
         }
         totals.replaceAll((type, total) -> total.setScale(2, RoundingMode.HALF_UP));
         return totals;

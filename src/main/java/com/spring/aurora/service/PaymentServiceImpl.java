@@ -1,5 +1,6 @@
 package com.spring.aurora.service;
 
+import com.spring.aurora.util.Money;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.util.ArrayList;
@@ -31,8 +32,7 @@ public class PaymentServiceImpl implements PaymentService {
             current.setCustomerId(payment.getCustomerId());
         }
         BigDecimal arAmount = current.getArAmount()
-                .subtract(new BigDecimal(payment.getAmount())
-                        .add(new BigDecimal(payment.getWithholdingTax())));
+                .subtract(Money.orZero(payment.getAmount()).add(Money.orZero(payment.getWithholdingTax())));
         current.setArAmount(arAmount);
         this.arSummaryRepo.save(current);
         return this.paymentDao.save(payment);
@@ -49,10 +49,9 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    public double getPaymentsTotalByCustomerId(long customerId) {
+    public BigDecimal getPaymentsTotalByCustomerId(long customerId) {
         List<Payment> payments = this.paymentDao.findAllByCustomerId(customerId);
-        double total = payments.stream().mapToDouble(p -> p.getAmount() + p.getWithholdingTax()).sum();
-        return total;
+        return Money.sum(payments, p -> Money.orZero(p.getAmount()).add(Money.orZero(p.getWithholdingTax())));
     }
 
     @Override
@@ -61,10 +60,9 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
-    public double getTotalPayments() {
+    public BigDecimal getTotalPayments() {
         List<Payment> payments = new ArrayList<>();
         this.paymentDao.findAll().forEach(payments::add);
-        double total = payments.stream().mapToDouble(p -> p.getAmount() + p.getWithholdingTax()).sum();
-        return total;
+        return Money.sum(payments, p -> Money.orZero(p.getAmount()).add(Money.orZero(p.getWithholdingTax())));
     }
 }

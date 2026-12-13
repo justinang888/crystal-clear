@@ -71,7 +71,7 @@ class PaymentsAndDebtsTest extends PostgresIntegrationTest {
         this.mvc.perform(get("/dashboard"))
                 .andExpect(model().attribute("arTotal", comparesEqualTo(new BigDecimal("735.00"))));
         this.mvc.perform(get("/debts/listAll"))
-                .andExpect(model().attribute("arTotal", 735.0));
+                .andExpect(model().attribute("arTotal", comparesEqualTo(new BigDecimal("735.00"))));
     }
 
     @Test
@@ -125,7 +125,7 @@ class PaymentsAndDebtsTest extends PostgresIntegrationTest {
         Object total = this.mvc.perform(get("/payments/list").param("cid", String.valueOf(this.customerId)))
                 .andReturn().getModelAndView().getModel().get("paymentsTotal");
 
-        assertThat(total).isEqualTo(152.5);
+        assertThat((java.math.BigDecimal) total).isEqualByComparingTo("152.50");
     }
 
     @Test

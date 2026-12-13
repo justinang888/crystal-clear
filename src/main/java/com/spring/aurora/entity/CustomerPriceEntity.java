@@ -1,5 +1,6 @@
 package com.spring.aurora.entity;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 
 import com.spring.aurora.model.Customer;
@@ -7,7 +8,7 @@ import com.spring.aurora.model.Customer;
 public class CustomerPriceEntity {
     
 	private Customer customer;
-    private double refillPrice;
+    private BigDecimal refillPrice;
     private Timestamp mostRecentOrderDate;
     private int numberOfOrdersForTheMonth;
 	
@@ -17,7 +18,7 @@ public class CustomerPriceEntity {
     public void setNumberOfOrdersForTheMonth(int numberOfOrdersForTheMonth) {
         this.numberOfOrdersForTheMonth = numberOfOrdersForTheMonth;
     }
-    public CustomerPriceEntity(Customer customer, double refillPrice) {
+    public CustomerPriceEntity(Customer customer, BigDecimal refillPrice) {
 		super();
 		this.customer = customer;
 		this.refillPrice = refillPrice;
@@ -28,10 +29,10 @@ public class CustomerPriceEntity {
 	public void setCustomer(Customer customer) {
 		this.customer = customer;
 	}
-	public double getRefillPrice() {
+	public BigDecimal getRefillPrice() {
 		return refillPrice;
 	}
-	public void setRefillPrice(double refillPrice) {
+	public void setRefillPrice(BigDecimal refillPrice) {
 		this.refillPrice = refillPrice;
 	}
 	public Timestamp getMostRecentOrderDate() {

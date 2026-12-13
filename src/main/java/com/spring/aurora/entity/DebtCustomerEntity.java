@@ -1,11 +1,13 @@
 package com.spring.aurora.entity;
 
+import java.math.BigDecimal;
+
 public class DebtCustomerEntity {
     private String customerName;
-    private double debtsTotal;
-    private double paymentsTotal;
+    private BigDecimal debtsTotal;
+    private BigDecimal paymentsTotal;
 
-    public DebtCustomerEntity(String name, double debtsTotal, double paymentsTotal) {
+    public DebtCustomerEntity(String name, BigDecimal debtsTotal, BigDecimal paymentsTotal) {
         this.customerName = name;
         this.debtsTotal = debtsTotal;
         this.paymentsTotal = paymentsTotal;
@@ -19,19 +21,19 @@ public class DebtCustomerEntity {
         this.customerName = customerName;
     }
 
-    public double getDebtsTotal() {
+    public BigDecimal getDebtsTotal() {
         return debtsTotal;
     }
 
-    public void setDebtsTotal(double debtsTotal) {
+    public void setDebtsTotal(BigDecimal debtsTotal) {
         this.debtsTotal = debtsTotal;
     }
 
-	public double getPaymentsTotal() {
+	public BigDecimal getPaymentsTotal() {
 		return paymentsTotal;
 	}
 
-	public void setPaymentsTotal(double paymentsTotal) {
+	public void setPaymentsTotal(BigDecimal paymentsTotal) {
 		this.paymentsTotal = paymentsTotal;
 	}
 }

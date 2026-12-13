@@ -1,5 +1,6 @@
 package com.spring.aurora.entity;
 
+import java.math.BigDecimal;
 import com.spring.aurora.model.Container;
 import com.spring.aurora.model.Debt;
 import com.spring.aurora.model.Expense;
@@ -14,10 +15,10 @@ public class DailySalesEntity {
 	private Payment payment;
 	private Expense expense;
 	private String customerName;
-	private Double expenseAmount;
-	private Double paidCash;
-	private Double paidCheck;
-	private Double balanceAmount;
+	private BigDecimal expenseAmount;
+	private BigDecimal paidCash;
+	private BigDecimal paidCheck;
+	private BigDecimal balanceAmount;
 	private String remarks;
 	private String dateAndTime;
 	private String returnedRound;
@@ -25,22 +26,22 @@ public class DailySalesEntity {
 	/** For an expense row: how it was paid (Cash, GCash, Bank Transfer). */
 	private String expensePaymentType;
 	/** For a payment row paid by GCash or by bank transfer: the amount, in that method's column. */
-	private Double paidGcash;
-	private Double paidBankTransfer;
+	private BigDecimal paidGcash;
+	private BigDecimal paidBankTransfer;
 
-	public Double getPaidGcash() {
+	public BigDecimal getPaidGcash() {
 		return paidGcash;
 	}
 
-	public void setPaidGcash(Double paidGcash) {
+	public void setPaidGcash(BigDecimal paidGcash) {
 		this.paidGcash = paidGcash;
 	}
 
-	public Double getPaidBankTransfer() {
+	public BigDecimal getPaidBankTransfer() {
 		return paidBankTransfer;
 	}
 
-	public void setPaidBankTransfer(Double paidBankTransfer) {
+	public void setPaidBankTransfer(BigDecimal paidBankTransfer) {
 		this.paidBankTransfer = paidBankTransfer;
 	}
 
@@ -94,28 +95,28 @@ public class DailySalesEntity {
 	public void setExpense(Expense expense) {
 		this.expense = expense;
 	}
-	public Double getExpenseAmount() {
+	public BigDecimal getExpenseAmount() {
 		return this.expenseAmount;
 	}
-	public void setExpenseAmount(Double expenseAmount) {
+	public void setExpenseAmount(BigDecimal expenseAmount) {
 		this.expenseAmount = expenseAmount;
 	}
-	public Double getPaidCash() {
+	public BigDecimal getPaidCash() {
 		return this.paidCash;
 	}
-	public void setPaidCash(Double paidCash) {
+	public void setPaidCash(BigDecimal paidCash) {
 		this.paidCash = paidCash;
 	}
-	public Double getPaidCheck() {
+	public BigDecimal getPaidCheck() {
 		return this.paidCheck;
 	}
-	public void setPaidCheck(Double paidCheck) {
+	public void setPaidCheck(BigDecimal paidCheck) {
 		this.paidCheck = paidCheck;
 	}
-	public Double getBalanceAmount() {
+	public BigDecimal getBalanceAmount() {
 		return this.balanceAmount;
 	}
-	public void setBalanceAmount(Double balanceAmount) {
+	public void setBalanceAmount(BigDecimal balanceAmount) {
 		this.balanceAmount = balanceAmount;
 	}
 	public String getRemarks() {

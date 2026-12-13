@@ -1,5 +1,7 @@
 package com.spring.aurora.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.LocalDate;
@@ -17,6 +19,7 @@ import com.spring.aurora.model.Customer;
 import com.spring.aurora.model.Debt;
 import com.spring.aurora.model.Order;
 import com.spring.aurora.model.OrderProduct;
+import com.spring.aurora.util.Money;
 
 /**
  * Creating, editing, delivering and cancelling an order. Each one writes several tables (the order
@@ -214,24 +217,30 @@ public class OrderWorkflow {
      * Records what the customer still owes on an order (zero when paid in full), replacing the debt
      * recorded for the previous order id when there is one, and updates their A/R summary.
      */
-    private void saveDebt(double amountPaid, double totalAmount, long customerId, long prevOrderId, long newOrderId) {
-        double deficit = totalAmount - amountPaid;
+    private void saveDebt(BigDecimal amountPaid, BigDecimal totalAmount, long customerId, long prevOrderId,
+            long newOrderId) {
+        BigDecimal deficit = Money.orZero(totalAmount).subtract(Money.orZero(amountPaid));
 
         Debt debtEntry = new Debt();
         debtEntry.setCustomerId(customerId);
         debtEntry.setOrderId(newOrderId);
-        if (deficit != 0.0) {
+        if (!Money.isZero(deficit)) {
             debtEntry.setAmount(deficit);
-            if (amountPaid == 0) {
-                debtEntry.setRemarks("Total amount is: Php" + totalAmount
+            if (Money.isZero(amountPaid)) {
+                debtEntry.setRemarks("Total amount is: Php" + pesos(totalAmount)
                         + " but the customer hasn't paid yet. PreviousOrderId: " + prevOrderId);
             } else {
-                debtEntry.setRemarks("Total amount is: Php" + totalAmount
-                        + " but the amount paid is only Php" + amountPaid + ". PreviousOrderId: " + prevOrderId);
+                debtEntry.setRemarks("Total amount is: Php" + pesos(totalAmount)
+                        + " but the amount paid is only Php" + pesos(amountPaid) + ". PreviousOrderId: " + prevOrderId);
             }
             debtEntry.setCreatedAt(Date.valueOf(LocalDate.now()));
         }
         this.debtService.insert(debtEntry, prevOrderId);
+    }
+
+    /** An amount with its two decimals, as the debt's remarks show it: 165.00. */
+    private static String pesos(BigDecimal amount) {
+        return Money.orZero(amount).setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
     /** Saves the containers an order borrows (B), buys (BC) and returns (RO). */

@@ -1,9 +1,9 @@
 package com.spring.aurora;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.comparesEqualTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasProperty;
-import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -53,7 +53,7 @@ class OrderLifecycleTest extends PostgresIntegrationTest {
         long orderId = createOrder("165.00");
 
         this.mvc.perform(get("/orders/neworder").param("customerId", String.valueOf(this.customerId)))
-                .andExpect(model().attribute("productList", hasItem(hasProperty("sellingPrice", is(50.0)))));
+                .andExpect(model().attribute("productList", hasItem(hasProperty("sellingPrice", comparesEqualTo(new BigDecimal("50.00"))))));
         this.mvc.perform(get("/orders/edit").param("orderId", String.valueOf(orderId)));
 
         // Opening the forms used to save the customer's 50.00 as the product's own price.
@@ -129,7 +129,7 @@ class OrderLifecycleTest extends PostgresIntegrationTest {
         assertThat(debts.get(0).get("amount")).isEqualTo(new BigDecimal("165.00"));
         assertThat(debts.get(0).get("linked_order_id")).isEqualTo((int) orderId);
         assertThat(debts.get(0).get("remarks"))
-                .isEqualTo("Total amount is: Php165.0 but the customer hasn't paid yet. PreviousOrderId: " + orderId);
+                .isEqualTo("Total amount is: Php165.00 but the customer hasn't paid yet. PreviousOrderId: " + orderId);
         assertThat(arSummary()).isEqualByComparingTo("165.00");
 
         assertThat(containerActivity()).containsExactly(
@@ -147,7 +147,7 @@ class OrderLifecycleTest extends PostgresIntegrationTest {
 
         assertThat(debts()).extracting(d -> d.get("amount")).containsExactly(new BigDecimal("65.00"));
         assertThat(debts().get(0).get("remarks"))
-                .isEqualTo("Total amount is: Php165.0 but the amount paid is only Php100.0. PreviousOrderId: " + orderId);
+                .isEqualTo("Total amount is: Php165.00 but the amount paid is only Php100.00. PreviousOrderId: " + orderId);
         assertThat(arSummary()).isEqualByComparingTo("65.00");
     }
 

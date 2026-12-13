@@ -1,5 +1,6 @@
 package com.spring.aurora.model;
 
+import java.math.BigDecimal;
 import java.sql.Date;
 
 import jakarta.persistence.Column;
@@ -28,10 +29,10 @@ public class Product {
     private String description;
 
     @Column(name = "initial_price")
-    private Double initialPrice;
+    private BigDecimal initialPrice;
 
     @Column(name = "selling_price")
-    private Double sellingPrice;
+    private BigDecimal sellingPrice;
 
     @Column(name = "created_at")
     private Date createdAt;
