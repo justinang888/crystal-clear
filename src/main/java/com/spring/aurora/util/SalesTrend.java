@@ -65,7 +65,7 @@ public final class SalesTrend {
             LocalDate day = order.getCreatedAt().toLocalDateTime().toLocalDate();
             if (!day.isBefore(from) && day.isBefore(until)) {
                 // Amounts are stored with two decimals; adding them as decimals keeps the cents exact.
-                sum = sum.add(BigDecimal.valueOf(order.getTotalAmount()));
+                sum = sum.add(order.getTotalAmount());
             }
         }
         return sum.setScale(2, RoundingMode.HALF_UP);

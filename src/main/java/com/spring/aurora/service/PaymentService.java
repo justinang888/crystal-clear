@@ -1,5 +1,6 @@
 package com.spring.aurora.service;
 
+import java.math.BigDecimal;
 import java.sql.Date;
 import java.util.List;
 
@@ -13,6 +14,6 @@ public interface PaymentService {
     List<Payment> findAllByCustomerIdAndDate(long customerId, Date date);
     List<Payment> findAllByDate(Date date);
 
-    double getPaymentsTotalByCustomerId(long customerId);
-    double getTotalPayments();
+    BigDecimal getPaymentsTotalByCustomerId(long customerId);
+    BigDecimal getTotalPayments();
 }

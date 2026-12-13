@@ -1,5 +1,6 @@
 package com.spring.aurora.model;
 
+import java.math.BigDecimal;
 import java.sql.Date;
 
 import jakarta.persistence.Column;
@@ -27,7 +28,7 @@ public class Expense {
     private String description;
 
     @Column(name="amount")
-    private Double amount;
+    private BigDecimal amount;
 
     @Column(name="created_at")
     //@Convert(converter = com.spring.aurora.util.LocalDateAttributeConverter.class)

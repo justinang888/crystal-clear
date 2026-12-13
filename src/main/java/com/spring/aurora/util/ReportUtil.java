@@ -10,26 +10,12 @@ import com.spring.aurora.model.Payment;
 
 public class ReportUtil {
 
-	public static Double getExpenseTotal (List<Expense> expenseList) {
-		
-		Double expenseTotal = 0.0;
-		
-		for (Expense e : expenseList) {
-			expenseTotal += e.getAmount();
-		}
-		
-		return expenseTotal;
+	public static BigDecimal getExpenseTotal (List<Expense> expenseList) {
+		return Money.sum(expenseList, Expense::getAmount);
 	}
 	
-	public static Double getPaymentTotal (List<Payment> paymentList) {
-
-		Double paymentTotal = 0.0;
-		
-		for (Payment p : paymentList) {
-			paymentTotal += p.getAmount();
-		}
-		
-		return paymentTotal;
+	public static BigDecimal getPaymentTotal (List<Payment> paymentList) {
+		return Money.sum(paymentList, Payment::getAmount);
 	}
 	
 	public static int getRoundDeliveredTotal (List<Order> orderList) {

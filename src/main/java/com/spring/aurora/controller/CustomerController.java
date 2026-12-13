@@ -50,12 +50,16 @@ import com.spring.aurora.service.DebtService;
 import com.spring.aurora.service.OrderService;
 import com.spring.aurora.service.PaymentService;
 import com.spring.aurora.service.ProductService;
+import com.spring.aurora.util.Money;
 import com.spring.aurora.util.CustomerFormValidator;
 import com.spring.aurora.util.OrderFormValidator;
 
 @Controller
 @RequestMapping(value = "/customers")
 public class CustomerController {
+
+    /** The refill price shown for a customer with no price of their own. */
+    private static final BigDecimal DEFAULT_REFILL_PRICE = new BigDecimal("40.00");
     private static final Logger logger = LoggerFactory.getLogger(CustomerController.class);
 
     private static final String monthsStr[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
@@ -174,9 +178,9 @@ public class CustomerController {
 
         for (Customer c : customerList) {
 
-            Double priceRound = 0.0;
-            Double priceSlim = 0.0;
-            Double refillPrice = 40.0;
+            BigDecimal priceRound = BigDecimal.ZERO;
+            BigDecimal priceSlim = BigDecimal.ZERO;
+            BigDecimal refillPrice = DEFAULT_REFILL_PRICE;
             List<CustomerPrice> customerPriceList = this.customerPriceService.findAllByCustomerId(c.getCustomerId());
 
             Timestamp mostRecentOd = this.orderService.getMostRecentOrderDate(c.getCustomerId());
@@ -185,16 +189,16 @@ public class CustomerController {
 
             for (CustomerPrice cp : customerPriceList) {
                 if (cp.getProductId() == 1) {
-                    priceRound = cp.getSellingPrice();
+                    priceRound = Money.orZero(cp.getSellingPrice());
                 }
 
                 if (cp.getProductId() == 2) {
-                    priceSlim = cp.getSellingPrice();
+                    priceSlim = Money.orZero(cp.getSellingPrice());
                 }
             }
 
-            if (priceRound <= 0) {
-                if (priceSlim > 0) {
+            if (priceRound.signum() <= 0) {
+                if (priceSlim.signum() > 0) {
                     refillPrice = priceSlim;
                 }
             } else {
@@ -289,8 +293,6 @@ public class CustomerController {
     public String listCustomers(Model model, @RequestParam(value="mode", defaultValue="normal", required=false) String mode) {
         logger.info("List all customers.");
 
-        Double refillPriceDefault = 40.00;
-
         List<CustomerWithPrice> customerList = this.customerService.findAllCustomersWithPrice();
         Set<Long> customerIds = customerList.parallelStream()
                 .map(CustomerWithPrice::getCustomerId)
@@ -301,9 +303,9 @@ public class CustomerController {
 
         for (Long c : customerIds) {
 
-            Double priceRound = 0.0;
-            Double priceSlim = 0.0;
-            Double refillPrice = 40.0;
+            BigDecimal priceRound = BigDecimal.ZERO;
+            BigDecimal priceSlim = BigDecimal.ZERO;
+            BigDecimal refillPrice = DEFAULT_REFILL_PRICE;
 
             List<CustomerWithPrice> customerWithPriceList = customerList.stream()
                     .filter(cp -> cp.getCustomerId() == c)
@@ -313,15 +315,15 @@ public class CustomerController {
 
             for (CustomerWithPrice cp : customerWithPriceList) {
                 if (cp.getProductId() == 1) {
-                    priceRound = cp.getSellingPrice();
+                    priceRound = Money.orZero(cp.getSellingPrice());
                 }
 
                 if (cp.getProductId() == 2) {
-                    priceSlim = cp.getSellingPrice();
+                    priceSlim = Money.orZero(cp.getSellingPrice());
                 }
 
-                if (priceRound <= 0) {
-                    if (priceSlim > 0) {
+                if (priceRound.signum() <= 0) {
+                    if (priceSlim.signum() > 0) {
                         refillPrice = priceSlim;
                     }
                 } else {
@@ -341,7 +343,7 @@ public class CustomerController {
 
         List<CustomerPriceEntity> cpeList2 = this.customerService.findAll().stream()
                 .filter(customerHasDefaultPrice)
-                .map(cust -> new CustomerPriceEntity(cust,refillPriceDefault))
+                .map(cust -> new CustomerPriceEntity(cust, DEFAULT_REFILL_PRICE))
                 .collect(toList());
         cpeList.addAll(cpeList2);
 

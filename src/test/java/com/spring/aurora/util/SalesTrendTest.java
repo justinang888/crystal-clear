@@ -25,7 +25,7 @@ class SalesTrendTest {
         Order order = new Order();
         order.setStatus("Delivered");
         order.setCreatedAt(Timestamp.valueOf(createdAt));
-        order.setTotalAmount(total);
+        order.setTotalAmount(java.math.BigDecimal.valueOf(total));
         return order;
     }
 

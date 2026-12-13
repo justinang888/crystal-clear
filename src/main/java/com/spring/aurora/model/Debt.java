@@ -1,5 +1,6 @@
 package com.spring.aurora.model;
 
+import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.LocalDate;
 
@@ -26,7 +27,7 @@ public class Debt {
     private long customerId;
 
     @Column(name="amount")
-    private Double amount = 0.0;
+    private BigDecimal amount = BigDecimal.ZERO;
 
     @Column(name="remarks")
     private String remarks = "";

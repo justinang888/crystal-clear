@@ -1,5 +1,6 @@
 package com.spring.aurora.controller;
 
+import java.math.BigDecimal;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.List;
@@ -42,7 +43,7 @@ public class PaymentController {
         payment.setCreatedAt(Date.valueOf(LocalDate.now()));
         payment.setCustomerId(cid);
         payment.setPaymentType("CASH");
-        payment.setWithholdingTax(new Double("0.00"));
+        payment.setWithholdingTax(new BigDecimal("0.00"));
         Customer customer = this.customerService.view(cid);
         model.addAttribute("payment", payment);
         model.addAttribute("customer", customer);

@@ -1,5 +1,6 @@
 package com.spring.aurora.entity;
 
+import java.math.BigDecimal;
 import com.spring.aurora.model.Customer;
 import com.spring.aurora.model.Product;
 
@@ -12,5 +13,5 @@ public class ProductPriceEntity {
     private long priceId;
     private Customer customer;
     private Product product;
-    private Double sellingPrice;
+    private BigDecimal sellingPrice;
 }

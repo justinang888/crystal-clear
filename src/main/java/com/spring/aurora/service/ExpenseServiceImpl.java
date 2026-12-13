@@ -1,5 +1,7 @@
 package com.spring.aurora.service;
 
+import com.spring.aurora.util.Money;
+import java.math.BigDecimal;
 import java.sql.Date;
 import java.util.List;
 
@@ -33,9 +35,8 @@ public class ExpenseServiceImpl implements ExpenseService {
     }
 
     @Override
-    public double getTotalExpensesByDate(Date date) {
+    public BigDecimal getTotalExpensesByDate(Date date) {
         List<Expense> expenses = this.expenseDao.findAllByCreatedAt(date);
-        double total = expenses.stream().mapToDouble(Expense::getAmount).sum();
-        return total;
+        return Money.sum(expenses, Expense::getAmount);
     }
 }

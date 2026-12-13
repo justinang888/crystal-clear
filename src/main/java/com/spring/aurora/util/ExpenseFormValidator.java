@@ -20,7 +20,7 @@ public class ExpenseFormValidator implements Validator {
         ValidationUtils.rejectIfEmptyOrWhitespace(errors, "createdAt", "NotEmpty.expenseForm.createdAt");
 
         Expense expense = (Expense) target;
-        if (expense.getAmount() == null || expense.getAmount() <= 0) {
+        if (expense.getAmount() == null || expense.getAmount().signum() <= 0) {
             errors.rejectValue("amount", "Valid.expenseForm.amount");
         }
         if (expense.getPaymentType() == null && !errors.hasFieldErrors("paymentType")) {

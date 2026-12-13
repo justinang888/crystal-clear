@@ -1,5 +1,6 @@
 package com.spring.aurora.entity;
 
+import java.math.BigDecimal;
 import java.sql.Date;
 
 import lombok.AllArgsConstructor;
@@ -39,5 +40,5 @@ public class CustomerWithPrice {
 
     private long productId;
 
-    private Double sellingPrice;
+    private BigDecimal sellingPrice;
 }
