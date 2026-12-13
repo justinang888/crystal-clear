@@ -625,28 +625,8 @@ public class OrderController {
 
         if (result.hasErrors()) {
             return "list-orders";
-        } else {
-
-            order = this.orderService.findOrderByOrderId(orderId);
-            this.saveDebt(order.getAmountPaid(), order.getTotalAmount(), order.getCustomerId(), order.getOrderId(), Date.valueOf(LocalDate.now()), order.getOrderId());
-
-            // An order edited while pending already has container activity: replace it, don't add to it.
-            this.deleteOrderContainerActivity(order.getCustomerId(), order.getOrderId());
-
-            int slimOutGoingCount = order.getSlimRefillOnlyCount() + order.getSlimFreeCount();
-            int roundOutGoingCount = order.getRoundRefillOnlyCount() + order.getRoundFreeCount();
-
-            int slimBuyCount = order.getSlimContainerOnlyCount() + order.getSlimRefillWithContainerCount();
-            int roundBuyCount = order.getRoundContainerOnlyCount() + order.getRoundRefillWithContainerCount();
-
-            this.saveContainerActivity(slimOutGoingCount, roundOutGoingCount, slimBuyCount, roundBuyCount,
-                    Integer.parseInt(order.getSlimReturned()), Integer.parseInt(order.getRoundReturned()),
-                    order.getCustomerId(), order.getOrderId(), true);
-
-            this.orderService.setToDelivered(orderId);
-            redirectAttributes.addFlashAttribute("msg", "Order has been set to delivered.");
         }
-
+        this.deliver(orderId, redirectAttributes);
         return "redirect:/orders/list";
     }
 
@@ -656,29 +636,40 @@ public class OrderController {
 
         if (result.hasErrors()) {
             return "list-orders";
-        } else {
+        }
+        this.deliver(orderId, redirectAttributes);
+        return "redirect:/orders/pending";
+    }
 
-            order = this.orderService.findOrderByOrderId(orderId);
-            this.saveDebt(order.getAmountPaid(), order.getTotalAmount(), order.getCustomerId(), order.getOrderId(), Date.valueOf(LocalDate.now()), order.getOrderId());
-
-            // An order edited while pending already has container activity: replace it, don't add to it.
-            this.deleteOrderContainerActivity(order.getCustomerId(), order.getOrderId());
-
-            int slimOutGoingCount = order.getSlimRefillOnlyCount() + order.getSlimFreeCount();
-            int roundOutGoingCount = order.getRoundRefillOnlyCount() + order.getRoundFreeCount();
-
-            int slimBuyCount = order.getSlimContainerOnlyCount() + order.getSlimRefillWithContainerCount();
-            int roundBuyCount = order.getRoundContainerOnlyCount() + order.getRoundRefillWithContainerCount();
-
-            this.saveContainerActivity(slimOutGoingCount, roundOutGoingCount, slimBuyCount, roundBuyCount,
-                    Integer.parseInt(order.getSlimReturned()), Integer.parseInt(order.getRoundReturned()),
-                    order.getCustomerId(), order.getOrderId(), true);
-
-            this.orderService.setToDelivered(orderId);
-            redirectAttributes.addFlashAttribute("msg", "Order has been set to delivered.");
+    /**
+     * Records a pending order's debt and container activity and marks it delivered. Only pending
+     * orders can be delivered (the order lists disable Deliver for the others): a cancelled order
+     * already had its containers taken back, and delivering an order twice would move it to today.
+     */
+    private void deliver(long orderId, RedirectAttributes redirectAttributes) {
+        Order order = this.orderService.findOrderByOrderId(orderId);
+        if (!"Pending".equalsIgnoreCase(order.getStatus())) {
+            redirectAttributes.addFlashAttribute("msg", "Only pending orders can be delivered.");
+            return;
         }
 
-        return "redirect:/orders/pending";
+        this.saveDebt(order.getAmountPaid(), order.getTotalAmount(), order.getCustomerId(), order.getOrderId(), Date.valueOf(LocalDate.now()), order.getOrderId());
+
+        // An order edited while pending already has container activity: replace it, don't add to it.
+        this.deleteOrderContainerActivity(order.getCustomerId(), order.getOrderId());
+
+        int slimOutGoingCount = order.getSlimRefillOnlyCount() + order.getSlimFreeCount();
+        int roundOutGoingCount = order.getRoundRefillOnlyCount() + order.getRoundFreeCount();
+
+        int slimBuyCount = order.getSlimContainerOnlyCount() + order.getSlimRefillWithContainerCount();
+        int roundBuyCount = order.getRoundContainerOnlyCount() + order.getRoundRefillWithContainerCount();
+
+        this.saveContainerActivity(slimOutGoingCount, roundOutGoingCount, slimBuyCount, roundBuyCount,
+                Integer.parseInt(order.getSlimReturned()), Integer.parseInt(order.getRoundReturned()),
+                order.getCustomerId(), order.getOrderId(), true);
+
+        this.orderService.setToDelivered(orderId);
+        redirectAttributes.addFlashAttribute("msg", "Order has been set to delivered.");
     }
 
     @RequestMapping(value = "/save", method = RequestMethod.POST)
