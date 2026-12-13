@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.comparesEqualTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasProperty;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -362,5 +365,16 @@ class OrderLifecycleTest extends PostgresIntegrationTest {
         assertThat(this.jdbc.queryForObject("SELECT count(*) FROM debt", Integer.class)).isZero();
         assertThat(this.jdbc.queryForObject("SELECT count(*) FROM ar_summary", Integer.class)).isZero();
         assertThat(this.jdbc.queryForObject("SELECT count(*) FROM container", Integer.class)).isZero();
+    }
+
+    /** The README gives /orders/list?d=today as an example address, as the other day screens accept it. */
+    @Test
+    void theOrderListAcceptsTodayAsTheDay() throws Exception {
+        createOrder("0");
+
+        this.mvc.perform(get("/orders/list").param("d", "today"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("from", LocalDate.now().toString()))
+                .andExpect(model().attribute("orders", hasSize(1)));
     }
 }

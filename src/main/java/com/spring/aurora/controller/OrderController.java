@@ -490,7 +490,7 @@ public class OrderController {
             @RequestParam(required = false) String from, @RequestParam(required = false) String to, Model model) {
         logger.info("List all orders.");
 
-        // One day (?d=yyyy-MM-dd, today by default) or a range of days (?from=&to=, both included).
+        // One day (?d=yyyy-MM-dd or ?d=today, today by default) or a range of days (?from=&to=, both included).
         LocalDate first;
         LocalDate last;
         if (from != null && !from.isEmpty() && to != null && !to.isEmpty()) {
@@ -502,7 +502,7 @@ public class OrderController {
                 last = swap;
             }
         } else {
-            first = d == null || d.isEmpty() ? LocalDate.now() : LocalDate.parse(d);
+            first = d == null || d.isEmpty() || "today".equalsIgnoreCase(d) ? LocalDate.now() : LocalDate.parse(d);
             last = first;
         }
         List<Order> orderList = this.orderService.findAllOrdersBetween(Date.valueOf(first), Date.valueOf(last));
