@@ -215,6 +215,42 @@ class OrderLifecycleTest extends PostgresIntegrationTest {
         assertThat(customer().get("total_round")).isEqualTo(1);
     }
 
+    /** Lines still pointing at an order id that no longer exists. */
+    private List<String> linesOfMissingOrders() {
+        return this.jdbc.queryForList("SELECT op.order_id || ':' || op.product_id || 'x' || op.quantity "
+                + "FROM order_product op WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.order_id = op.order_id)",
+                String.class);
+    }
+
+    @Test
+    void anEditThatBlanksALineLeavesNoLineBehindOnTheOldOrder() throws Exception {
+        long orderId = createOrder("0");
+        long lineId = this.jdbc.queryForObject("SELECT order_product_id FROM order_product WHERE order_id = ?",
+                Long.class, orderId);
+
+        // Staff clear the round refills and order 2 slim refills instead.
+        this.mvc.perform(post("/orders/update")
+                .param("order.orderId", String.valueOf(orderId))
+                .param("order.customerId", String.valueOf(this.customerId))
+                .param("order.deliveryReceiptNum", "DR-1")
+                .param("order.status", "Pending")
+                .param("order.createdAt", order(orderId).get("created_at").toString())
+                .param("order.slimRefillOnlyCount", "2")
+                .param("order.roundReturned", "0")
+                .param("order.slimReturned", "0")
+                .param("order.totalAmount", "120.00")
+                .param("order.amountPaid", "0")
+                .param("opList[0].orderProductId", String.valueOf(lineId))
+                .param("opList[0].productId", "1").param("opList[0].quantity", "")
+                .param("opList[1].productId", "2").param("opList[1].quantity", "2"))
+                .andExpect(redirectedUrl("/orders/list"));
+
+        long newOrderId = this.jdbc.queryForObject("SELECT max(order_id) FROM orders", Long.class);
+        assertThat(this.jdbc.queryForList("SELECT product_id || 'x' || quantity FROM order_product "
+                + "WHERE order_id = ?", String.class, newOrderId)).containsExactly("2x2");
+        assertThat(linesOfMissingOrders()).as("the blanked line stayed on the deleted order").isEmpty();
+    }
+
     /** Submits the edit form for the 3-round-refill order, changing the returned count. Returns the new order id. */
     private long editOrder(long orderId, String status, String roundReturned) throws Exception {
         this.mvc.perform(post("/orders/update")
