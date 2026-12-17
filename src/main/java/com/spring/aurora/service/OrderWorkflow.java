@@ -121,6 +121,11 @@ public class OrderWorkflow {
                 }
             }
         }
+        // A line still on the old order was blanked (or left out of the form): it isn't part of the
+        // edited order, and nothing can reach it once the old order is gone.
+        for (OrderProduct stray : this.orderProductService.findAllByOrderId(oldOrderId)) {
+            this.orderProductService.remove(stray);
+        }
 
         int slimOutGoingCount = order.getSlimRefillOnlyCount() + order.getSlimFreeCount();
         int roundOutGoingCount = order.getRoundRefillOnlyCount() + order.getRoundFreeCount();
